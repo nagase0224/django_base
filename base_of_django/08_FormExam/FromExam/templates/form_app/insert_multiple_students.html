@@ -1,0 +1,15 @@
+{% extends "form_app/base.html" %}
+{% block title %}メンバー一括挿入画面{{ block.super }}{% endblock %}
+{% block content %}
+<form method="POST" enctype="multipart/form-data">
+  {% csrf_token %}
+  {{ insert_form.management_form }}   {# ← フォームセットでは必須 #}
+
+  {% for form in insert_form %}
+    {{ form.as_p }}
+  {% endfor %}
+
+  <input type="submit" value="メンバー一括追加">
+</form>
+
+{% endblock %}

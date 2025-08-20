@@ -1,0 +1,9 @@
+2025-08-18 23:42:03,625-9648-ERROR-error.log
+2025-08-18 23:42:03,626-9648-CRITICAL-critical.log
+2025-08-18 23:42:03,626-9648-ERROR-user = Taro raised error
+2025-08-18 23:42:03,626-9648-ERROR-division by zero
+Traceback (most recent call last):
+  File "c:\Users\retur\OneDrive\ÉhÉLÉÖÉÅÉìÉg\program\udemy\base_of_django\erorr\01_logging_sample.py", line 20, in <module>
+    c = a/b
+        ~^~
+ZeroDivisionError: division by zero

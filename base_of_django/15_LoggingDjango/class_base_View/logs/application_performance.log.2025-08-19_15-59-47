@@ -1,0 +1,3 @@
+2025-08-19 15:59:45,340 INFO [C:\Users\retur\OneDrive\ドキュメント\program\udemy\base_of_django\15_LoggingDjango\class_base_View\class_base_View\middleware.py:31] /store/list_books: 0.008833885192871094s
+2025-08-19 15:59:45,354 INFO [C:\Users\retur\OneDrive\ドキュメント\program\udemy\base_of_django\15_LoggingDjango\class_base_View\class_base_View\middleware.py:31] /store/list_books/: 0.010614633560180664s
+2025-08-19 15:59:47,495 INFO [C:\Users\retur\OneDrive\ドキュメント\program\udemy\base_of_django\15_LoggingDjango\class_base_View\class_base_View\middleware.py:31] /store/edit_book/5005/: 0.004212856292724609s

@@ -1,0 +1,12 @@
+2025-08-18 23:50:34,520-__main__-ERROR-エラーログ
+2025-08-18 23:50:34,520-__main__-CRITICAL-クリティカルログ
+2025-08-18 23:55:08,006-__main__-ERROR-エラーログ
+2025-08-18 23:55:08,006-__main__-CRITICAL-クリティカルログ
+2025-08-18 23:55:42,215-__main__-ERROR-エラーログ
+2025-08-18 23:55:42,215-__main__-CRITICAL-クリティカルログ
+2025-08-18 23:55:42,215-__main__-ERROR-division by zero
+Traceback (most recent call last):
+  File "c:\Users\retur\OneDrive\ドキュメント\program\udemy\base_of_django\erorr\02_logging_sample.py", line 36, in <module>
+    c = a/b
+        ~^~
+ZeroDivisionError: division by zero

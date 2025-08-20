@@ -1,0 +1,2 @@
+2025-08-19 05:00:43,214 INFO [C:\Users\retur\OneDrive\ドキュメント\program\udemy\base_of_django\15_LoggingDjango\class_base_View\store\views.py:23] INFO should create/write logs/application.log
+2025-08-19 05:00:43,215 ERROR [C:\Users\retur\OneDrive\ドキュメント\program\udemy\base_of_django\15_LoggingDjango\class_base_View\store\views.py:24] ERROR should also go to file

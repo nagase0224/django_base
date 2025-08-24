@@ -44,6 +44,12 @@ class Product(models.Model):
     def __str__(self):
         return self.name
 
+    def  reduce_stock(self, quantity):
+        if self.stock < quantity:
+            raise ValueError(f'{self.name}の在庫が不足しています')
+        self.stock -= quantity
+        self.save()
+
 class ProductPicture(models.Model):
     picture = models.FileField(upload_to='product_pictures/')
     product = models.ForeignKey(
@@ -96,3 +102,71 @@ class CartItem(models.Model):
     class Meta:
         db_table='cart_item'
         unique_together = [[ 'product', 'cart']]
+
+class Address(models.Model):
+    zip_code = models.CharField(max_length=8)
+    prefecture = models.CharField(max_length=10)
+    address = models.CharField(max_length=200)
+    user = models.ForeignKey(
+        User,
+        on_delete=models.CASCADE,
+        related_name='addresses'
+    )
+
+    class Meta:
+        db_table = 'address'
+        unique_together = [
+            ['zip_code', 'prefecture', 'address', 'user']
+        ]
+
+    def __str__(self):
+        return f'{self.zip_code} {self.prefecture} {self.address}'
+
+class Order(models.Model):
+    SHIPPING_STATUS_CHOICES = [
+        ("waiting", "発送待ち"),
+        ("shipped", "発送済み"),
+        ("delivered", "配達完了"),
+    ]
+    total_price = models.PositiveIntegerField()
+    address = models.ForeignKey(
+        Address,
+        on_delete=models.SET_NULL,
+        blank=True,
+        null=True,
+        related_name='orders'
+    )
+    user = models.ForeignKey(
+        User,
+        on_delete=models.SET_NULL,
+        blank=True,
+        null=True,
+        related_name='orders'
+    )
+    shipping_status = models.CharField(
+        max_length=20,
+        choices=SHIPPING_STATUS_CHOICES,
+        default='waiting'
+    )
+
+    class Meta:
+        db_table = 'order'
+
+class OrderItem(models.Model):
+    quantity = models.PositiveIntegerField()
+    product = models.ForeignKey(
+        Product,
+        on_delete=models.SET_NULL,
+        blank=True,
+        null=True,
+        related_name='order_items'
+    )
+    order = models.ForeignKey(
+        Order,
+        on_delete=models.CASCADE,
+        related_name='order_items'
+    )
+
+    class Meta:
+        db_table = 'order_item'
+        unique_together = [['product','order']]

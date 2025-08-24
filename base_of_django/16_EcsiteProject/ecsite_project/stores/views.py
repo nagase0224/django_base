@@ -1,14 +1,17 @@
 import json
 
 from django.contrib.auth.mixins import LoginRequiredMixin
-from django.http import JsonResponse
-from django.shortcuts import get_object_or_404, render
+from django.http import JsonResponse, Http404
+from django.shortcuts import get_object_or_404, render, redirect
 from django.utils.decorators import method_decorator
 from django.views.decorators.csrf import csrf_protect
-from django.views.generic import DetailView, ListView, View
+from django.views.generic import DetailView, ListView, View, TemplateView, FormView
+from django.urls import reverse_lazy
 
-from .models import Cart, CartItem, Product
-
+from .models import Cart, CartItem, Product, Address, Order, OrderItem
+from .forms import OrderForm
+from django.contrib import messages
+from django.db import transaction
 
 class ProductListView(LoginRequiredMixin, ListView):
     model = Product
@@ -16,6 +19,7 @@ class ProductListView(LoginRequiredMixin, ListView):
     #product_listにproduct一覧が保存されている
     context_object_name = 'products'
     paginate_by = 10
+    ordering = ['id']
 
     def get_queryset(self):
         query = super().get_queryset()
@@ -102,7 +106,7 @@ class AddProductView(LoginRequiredMixin, View):
             'message':'商品を追加しました',
         })
 
-method_decorator(csrf_protect, name='dispatch')
+@method_decorator(csrf_protect, name='dispatch')
 class CartItemView(LoginRequiredMixin, View):
     http_method_names = ['post', 'put', 'delete']
 
@@ -194,3 +198,175 @@ class CartItemView(LoginRequiredMixin, View):
             'message':'商品を更新しました',
         })
 
+class CartTemplateView(LoginRequiredMixin, TemplateView):
+    template_name = 'stores/cart_item.html'
+
+    def get_context_data(self, **kwargs):
+        context = super().get_context_data(**kwargs)
+        # 商品情報、商品の全価格
+        cart, _ = Cart.objects.get_or_create(user=self.request.user)
+        total_price = 0
+        cart_items = []
+
+        for cart_item in cart.cart_items.select_related('product').all():
+            total_price += cart_item.quantity * cart_item.product.price
+            picture = cart_item.product.pictures.first()
+            picture = picture.picture if picture else None
+            cart_items.append({
+                'quantity': cart_item.quantity,
+                'picture': picture,
+                'name': cart_item.product.name,
+                'id': cart_item.id,
+                'price': cart_item.product.price,
+                'product_id': cart_item.product.id
+            })
+        context.update({
+            'total_price': total_price,
+            'cart_items': cart_items,
+        })
+        return context
+
+class AddressView(LoginRequiredMixin, View):
+    http_method_names = ['get', 'post', 'delete']
+
+    def get(self, request, *args, **kwargs):
+        addresses = Address.objects.filter(user=request.user)
+        address_list = [
+            {
+                'id':address.pk,
+                'zip_code': address.zip_code,
+                'prefecture': address.prefecture,
+                'address': address.address,
+            }
+            for address in addresses
+        ]
+        return render(request, 'stores/address.html', context={
+            'addresses': address_list,
+        })
+
+    def validate_address_data(self, data):
+        zip_code = data['zip_code']
+        if not zip_code or not zip_code.isdigit() or len(zip_code) !=7:
+            return JsonResponse(
+                {'message': '郵便番号が不正です'},
+                status=400
+            )
+        prefecture = data['prefecture']
+        if not prefecture or len(prefecture) > 10:
+            return JsonResponse(
+                {'message': '都道府県が不正です'},
+                status=400
+            )
+        address = data['address']
+        if not address or len(address) > 200:
+            return JsonResponse(
+                {'message': '住所が不正です'},
+                status=400
+            )
+
+    @method_decorator(csrf_protect)
+    def post(self, request, *args, **kwargs):
+        if not request.headers.get('X-Requested-With') == 'XMLHttpRequest':
+            return JsonResponse(
+                {'message': 'リクエストが不正です'},
+                status=400,
+            )
+        data = json.loads(request.body)
+        validation_error = self.validate_address_data(data)
+        if validation_error:
+            return validation_error
+        address = Address.objects.create(
+            zip_code=data['zip_code'],
+            prefecture=data['prefecture'],
+            address=data['address'],
+            user=request.user,
+        )
+        return JsonResponse({
+            'message': '住所を登録しました',
+            'address_id': address.pk,
+        })
+
+    @method_decorator(csrf_protect)
+    def delete(self, request, *args, **kwargs):
+        if not request.headers.get('X-Requested-With') == 'XMLHttpRequest':
+            return JsonResponse(
+                {'message': 'リクエストが不正です'},
+                status=400,
+            )
+        data = json.loads(request.body)
+        address_id = data['id']
+        address = get_object_or_404(Address, id=address_id, user=request.user)
+        address.delete()
+        return JsonResponse({
+            'message':'住所を削除しました'
+        })
+
+class OrderProductView(LoginRequiredMixin, FormView):
+    template_name = 'stores/order.html'
+    form_class = OrderForm
+    success_url = reverse_lazy('accounts:home')
+
+    def get_context_data(self, **kwargs):
+        context = super().get_context_data(**kwargs)
+        address_id = self.request.GET.get('address_id')
+        cart = get_object_or_404(Cart, user=self.request.user)
+        address = get_object_or_404(Address, pk=address_id, user=self.request.user)
+        if not cart.cart_items.exists():
+            raise Http404('カートが空です')
+        total_price = 0
+        cart_items = []
+        for cart_item in cart.cart_items.select_related('product').all():
+            total_price += cart_item.quantity * cart_item.product.price
+            picture = cart_item.product.pictures.first()
+            picture = picture.picture if picture else None
+            cart_items.append({
+                'quantity': cart_item.quantity,
+                'picture': picture,
+                'name': cart_item.product.name,
+                'id': cart_item.id,
+                'price': cart_item.product.price,
+            })
+        context.update({
+            'address': address,
+            'cart': cart,
+            'total_price': total_price,
+            'cart_items': cart_items,
+        })
+        return context
+
+    @transaction.atomic
+    def form_valid(self, form):
+        try:
+            context = self.get_context_data()
+            address = context['address']
+            cart = context['cart']
+            total_price = context['total_price']
+            if not all([address, cart, total_price]):
+                raise Http404('注文処理でエラーが発生しました')
+            #在庫チェック
+            out_of_stock_items = []
+            for item in cart.cart_items.select_related('product').all():
+                if item.quantity > item.product.stock:
+                    out_of_stock_items.append(item.product.name)
+            if out_of_stock_items:
+                raise Http404(
+                    f'以下の商品が不足しています。{",".join(out_of_stock_items)}'
+                )
+            order = Order.objects.create(
+                user=self.request.user,
+                address=address,
+                total_price=total_price,
+            )
+            for item in cart.cart_items.all():
+                product = item.product
+                OrderItem.objects.create(
+                    order=order, quantity=item.quantity, product=product
+                )
+                product.reduce_stock(item.quantity)
+            cart.delete()
+            messages.success(self.request, '注文処理が完了しました。')
+            return super().form_valid(form)
+
+        except Exception as e:
+            messages.error(self.request, 'エラーが発生しました。')
+            raise e
